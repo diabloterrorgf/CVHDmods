@@ -3,7 +3,7 @@
  "format_version": 2,
  "uuid": "bdfa65ec-5776-56e0-aff3-5faf57048e5b",
  "id": "nathan",
- "version": 14,
+ "version": 15,
  "title": "Nathan Graves (Circle of the Moon)",
  "summary": "By Dana (Discord: danacrysalis), CVHDmods, ported with permission. Nathan Graves as a new character on the Simon character host: the Hunter Whip, Circle of the Moon's Dual Set-up System (10 Action and 10 Attribute cards, all 100 pairs) and the Tackle, run as Lua scripts. Cards drop from enemies and Hard boss chests. His sprites and sounds are made on your machine from your own CotM USA ROM and Simon Belmont DLC. Needs the Simon Belmont DLC.",
  "author": "Dana (danacrysalis), ported by HoD Map Editor",
@@ -2087,10 +2087,7 @@
    "build": {
     "kind": "cotm-nathan-art",
     "params": {
-     "files": {
-      "graves_down_spike.png": "files/nathan/graves_down_spike.png",
-      "graves_diagonal_spike.png": "files/nathan/graves_diagonal_spike.png"
-     }
+     "kicks": "rom"
     },
     "output": "dss_art.json"
    },
@@ -2108,10 +2105,7 @@
    "id": "nathan-body",
    "kind": "cotm-nathan-art",
    "params": {
-    "files": {
-     "graves_down_spike.png": "files/nathan/graves_down_spike.png",
-     "graves_diagonal_spike.png": "files/nathan/graves_diagonal_spike.png"
-    }
+    "kicks": "rom"
    },
    "output": "p_nathan.opd"
   },
@@ -2119,10 +2113,7 @@
    "id": "nathan-whip",
    "kind": "cotm-nathan-art",
    "params": {
-    "files": {
-     "graves_down_spike.png": "files/nathan/graves_down_spike.png",
-     "graves_diagonal_spike.png": "files/nathan/graves_diagonal_spike.png"
-    }
+    "kicks": "rom"
    },
    "output": [
     "p_wpf0.opd",

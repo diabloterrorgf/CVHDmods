@@ -1,8 +1,8 @@
-"""Builds Rusty as a .hodmod of format 2 (version 3): Rustea Sprincul, C-Lab's Rusty (PC-98), a character of her own on
+"""Builds Rusty as a .hodmod of format 2 (version 4): Rustea Sprincul, C-Lab's Rusty (PC-98), a character of her own on
 Julius's moves (DLC 11). Nothing of the game or of Rusty is carried: her body art, her whip, her sub-weapon art and her
 sounds are made on the player's PC by the Mod Loader from their own Rusty hard-disk image (rom-sprite / rom-sound,
-pc98-hdi source), and her moves are Julius's own (the host keeps his code native), with no whip hold. Her menu art is cut
-from Dana's portrait (hodmods/tools/rusty_v1/rusty_menu_art.png, carried as Nathan's is). Her four sub-weapons are items run by a Lua
+pc98-hdi source), and her moves are Julius's own (the host keeps his code native), with no whip hold. Her menu art is
+made from a picture on the same disk, VS6_01.MAG (rom-picture; needs HoD Tools 1.0.0). Her four sub-weapons are items run by a Lua
 script (rusty/rusty.lua). The version for today's HoD Tools is hodmods/tools/rusty_hodmod.py.
 
     python -I rusty_hodmod.py         write hodmods-format2/rusty/ and pack hodmods-format2/out/rusty.hodmod
@@ -26,9 +26,9 @@ import zipfile
 HERE = os.path.dirname(os.path.abspath(__file__))
 WORK = os.path.dirname(HERE)                                        # hodmods-format2
 SRC = os.path.join(HERE, "rusty")                                   # the script, its settings, her armour list
-V1 = os.path.join(WORK, "..", "hodmods", "tools", "rusty_v1")       # what is the same in both versions: her portrait, her motions
+V1 = os.path.join(WORK, "..", "hodmods", "tools", "rusty_v1")       # what is the same in both versions: her motions
 MID = "rusty"
-VERSION = 3
+VERSION = 4
 MOD_UUID = "e399d2d4-635f-4876-8357-7db8b13cba20"
 CHAR_UUID = "900586b1-dcf0-42ee-bbf3-e66b1a2429fe"
 ITEM_UUID = {"chappy": "bfa3fa36-9965-4edf-a5b6-6829c666a0b4", "hourglass": "f415c1b8-2317-4652-92e3-ada5ba81e41f",
@@ -51,7 +51,8 @@ DISK = {"PAGE0.TBL": "17e630cafe100037264659d5ec8dd3c1d0c2eaf4d74cf0afe8f495678c
         "KIME.DAT": "2ab4b77289aea11fa01974c75c4ec64c23fa8fb99174d408858c4115e1f0dcec",
         "BG1.RGB": "9c6933fb2b5a72e30445b8367f579bb8b9915f10681edc020faca829ba0e522f",
         "GAMES.PPS": "72ed52b8406170190d18d7aed1fa1c611b1b9512016548ad9ccbb6372fdacf8f",
-        "CLEAR.PPS": "57183306136cab953564ac80d157b61aaa1d5dd16297b9d5838795fb274a71ef"}
+        "CLEAR.PPS": "57183306136cab953564ac80d157b61aaa1d5dd16297b9d5838795fb274a71ef",
+        "VS6_01.MAG": "367d5c42b60e27e12636354188872a1a0fe1bcbca9a93cf56b44f69d65cf176c"}
 
 
 def resources():
@@ -469,9 +470,12 @@ def items():
     return out
 
 
-# ---- her menu art: Dana's portrait, laid out like Julius's; the head in the HUD is "face" ---------------------------
-PORTRAIT = "files/rusty/rusty_menu_art.png"
-MENU_CROPS = {"select": [0, 0, 1, 1], "panel": [0.24, 0.09, 0.82, 0.52], "face": [0.39, 0.19, 0.69, 0.48]}
+# ---- her menu art: a picture on her disk down to the waist, its background cleared, laid out like Julius's; the head in the
+# HUD is "face" (size: 4 and 4.8 times, as the PC-98's pixels are 1.2 times taller than wide)
+PORTRAIT = {"rom": "PC98-RUSTY", "file": "VS6_01.MAG",
+            "clear": [[0, 0], [175, 0], [175, 271], [2, 271], [130, 135], [172, 158], [37, 1], [113, 21]],
+            "crop": [0, 0, 176, 165], "size": [704, 792]}
+MENU_CROPS = {"select": [0, 0, 1, 1], "panel": [0.03, 0, 0.94, 0.606], "face": [0.213, 0.05, 0.639, 0.429]}
 
 
 def character():
@@ -487,7 +491,7 @@ def character():
             "body": {"art": "body"},
             # (she makes no sound when she attacks or is hurt; "Yatta!" on Character Select)
             "voice": False, "select_voice": {"art": "bank-se", "cue": "RUSTY_YATTA"},
-            "menu_art": PORTRAIT.rpartition("/")[0] + "/", "menu_like": "game:character/julius",
+            "menu_art": {"art": "portrait"}, "menu_like": "game:character/julius",
             "hud_icon": {"portrait": MENU_CROPS["face"]},
             "menu_boxes": {k: MENU_CROPS[k] for k in ("select", "panel")},
             "scripts": ["rusty"], "motions": "files/behaviour/rusty/motions.json"}
@@ -497,7 +501,8 @@ def art():
     return [{"id": "body", "kind": "rom-sprite", "params": body_recipe()},
             {"id": "rustys-whip", "kind": "rom-sprite", "params": whip_recipe()},
             {"id": "rsw", "kind": "rom-sprite", "params": art_recipe()},
-            {"id": "bank-se", "kind": "rom-sound", "params": effect_recipe()}] + [
+            {"id": "bank-se", "kind": "rom-sound", "params": effect_recipe()},
+            {"id": "portrait", "kind": "rom-picture", "params": PORTRAIT}] + [
         {"id": "icon-" + k, "kind": "rom-icon", "params": {"rom": "PC98-RUSTY", "icons": [
             {"tbl": "PAGE2.TBL", "dat": "PAGE2.DAT", "rgb": "BG1.RGB", "frame": ICON_FRAME[k], "crop": [6, 26],
              "size": [16, 15]}]}} for k, *_ in SUBS]
@@ -543,7 +548,6 @@ def build(argv):
         return 2
     man = manifest()
     files = {"files/behaviour/rusty/rusty.lua": open(os.path.join(SRC, "rusty.lua"), "rb").read(),
-             PORTRAIT: open(os.path.join(V1, "rusty_menu_art.png"), "rb").read(),
              "files/behaviour/rusty/motions.json": open(os.path.join(V1, "motions.json"), "rb").read(),
              "files/behaviour/rusty/settings.json": (json.dumps(settings(), indent=1) + "\n").encode()}
     text = json.dumps(man, indent=1, ensure_ascii=False)

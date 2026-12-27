@@ -1256,7 +1256,7 @@ local function extended(p, s, q, dt, on, state, motion)
       q.x, q.y = sx, sy
       if hit then q.x, q.y, q.age = x0, y0, max(q.age, .75) end
       if q.age >= .75 then
-        DSS.sound(p, 324)
+        DSS.sound(p, 324, q.x, q.y)
         for i = 0, 7 do
           local an = i * TAU / 8
           add(s, dss_shot(q.x, q.y, cos(an) * 150, sin(an) * 150, 51, 3 + i % 3, q.power, 0x200, .8))
@@ -1267,7 +1267,7 @@ local function extended(p, s, q, dt, on, state, motion)
       q.x = q.x + q.vx * dt
       if q.angle <= q.age then
         q.angle = q.age + .4
-        DSS.sound(p, 331)
+        DSS.sound(p, 331, q.x, q.y)
         for i = 0, 3 do
           local an = i * TAU / 4
           add(s, dss_shot(q.x, q.y, cos(an) * 130, sin(an) * 130, 56, 2, q.power, 0, .7))
@@ -1360,10 +1360,10 @@ local function update_pool(p, s, dt, state, motion)
       if keep then
         q.age = q.age + dt
         local t0, t1 = (q.age - dt) * HZ, q.age * HZ
-        if q.art == CUE[55] and t0 < 27 and t1 >= 27 then DSS.sound(p, 329) end
-        if q.art == CUE[59] and t0 < 11 and t1 >= 11 then DSS.sound(p, 324) end
+        if q.art == CUE[55] and t0 < 27 and t1 >= 27 then DSS.sound(p, 329, q.x, q.y) end
+        if q.art == CUE[59] and t0 < 11 and t1 >= 11 then DSS.sound(p, 324, q.x, q.y) end
         if q.art == CUE[57] and q.age - dt > 0 and q.age < q.life and floor(t1 / 30) ~= floor(t0 / 30) then
-          DSS.sound(p, 332)
+          DSS.sound(p, 332, q.x, q.y)
         end
         local touched = q.strike and hod.strike_touched(q.strike)
         if touched then q.strike = nil end
@@ -1387,7 +1387,7 @@ local function update_pool(p, s, dt, state, motion)
               q.vy = min(8 * HZ, q.vy + .25 * HZ * HZ * dt)
               local hit
               hit, q.x, q.y = sweep(q.x, q.y, q.x + q.vx * dt, q.y + q.vy * dt, 6, 6, leave)
-              if hit then blast(q) DSS.sound(p, 322) end
+              if hit then blast(q) DSS.sound(p, 322, q.x, q.y) end
             elseif k == SHOT then
               local ox, oy = q.x, q.y
               q.x, q.y = q.x + q.vx * dt, q.y + q.vy * dt
@@ -1438,7 +1438,7 @@ local function update_pool(p, s, dt, state, motion)
           end
         end
         if keep and q.life > 0 and q.age >= q.life then
-          if q.kind == ARC then blast(q) DSS.sound(p, 322) else keep = false end
+          if q.kind == ARC then blast(q) DSS.sound(p, 322, q.x, q.y) else keep = false end
         elseif keep and q.period > 0 then
           q.next_hit = q.next_hit - dt
           if q.next_hit <= 0 then
@@ -2161,8 +2161,8 @@ DSS = {
     local ph = (s.pulse % PULSE) / PULSE
     return math.floor((ph < .5 and ph * 2 or (1 - ph) * 2) * (ART and ART.gold_levels or 64) + .5)
   end,
-  sound = function(p, id)
-    local x, y = p.x, p.y
+  sound = function(p, id, x, y)   -- (x, y: a shot's own place; left out: at Nathan)
+    if not x then x, y = p.x, p.y end
     if id and x and y then hod.sound(string.format("VX_NAT_S%03d", id), x, y) end
   end,
   shots = SHOTS,

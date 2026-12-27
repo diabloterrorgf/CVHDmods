@@ -169,7 +169,11 @@ hod.on("cast", function(p, e)
   return "handled"
 end, {filter = {item = ITEM.ascia}})
 
-local function spark(p, x, y, d) add(p, {k = "spark", t = 0, dir = d, x = x, y = y}) end
+-- (the clang and the spark, on every machine that sees the axe; the sound is the test build's kClangCue, 48)
+local function impact(p, x, y, d)
+  hod.sound("SE_HIT_N_AVOID", x, y)
+  add(p, {k = "spark", t = 0, dir = d, x = x, y = y})
+end
 local function step_axe(p, s, q)
   q.t = q.t + 1
   if q.fading then   -- hopped off terrain: no hits, flickers out
@@ -192,13 +196,13 @@ local function step_axe(p, s, q)
     end
     if side or vertical or corner then
       if vertical and q.vy > 0 then        -- floor: hop
-        spark(p, q.x, q.y + 8, q.dir)
+        impact(p, q.x, q.y + 8, q.dir)
         q.vy, q.vx = X.floor_hop, q.vx * X.slide
       elseif vertical then                 -- ceiling: drop
-        spark(p, q.x, q.y - 8, q.dir)
+        impact(p, q.x, q.y - 8, q.dir)
         q.vy, q.vx = X.ceiling_drop, q.vx * X.slide
       else                                 -- wall: fall back a little
-        spark(p, q.x + (q.vx > 0 and 8 or -8), q.y, q.dir)
+        impact(p, q.x + (q.vx > 0 and 8 or -8), q.y, q.dir)
         q.vx, q.vy = q.vx * X.wall_back, math.max(q.vy, 0)
       end
       q.fading, q.t = true, 0

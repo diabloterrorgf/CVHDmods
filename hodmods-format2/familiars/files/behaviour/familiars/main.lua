@@ -432,7 +432,7 @@ end
 local function new_anim() return {anim = -1, step = 0, ticks = 0} end
 local function new_faerie()
   return {body = new_anim(), wings = new_anim(), mode = "follow", action = 0, wait = 0, wander = 0, angle = 0,
-          max_angle = 0x20, flag = 0, cure_cooldown = 0, heal_cooldown = 0}
+          flag = 0, cure_cooldown = 0, heal_cooldown = 0}
 end
 local function new_brothers()
   return {step = -1, t = 0, copies = 0, combo = 0, timer = 0, cx = 0, cy = 0, angle = 0, start = 0, radius = 0, held = 0,
@@ -446,7 +446,7 @@ local function new_familiar(item, kind)
           recount = 0, steals = {}, ring = 0, ring_ticks = 30, logged = false, sent_copies = nil, sent_at = -INF}
 end
 
--- ---- the Ghost (one SotN tick of UpdateServantDefault, Dana's tuning)
+-- ---- the Ghost (one tick of SotN's clock, Dana's tuning)
 local function soul_steal(g, p)
   if not LOCAL then g.steals = {} return end
   local keep = {}
@@ -470,6 +470,20 @@ local function soul_steal(g, p)
   end
   g.steals = keep
 end
+-- its speed towards a place: `share` of the way per tick, at most `most`, never slower than a quarter pixel on an axis it
+-- moves along. -> the distance in whole pixels
+local function ghost_course(g, to_x, to_y, share, most)
+  local dx, dy = to_x - g.x, to_y - g.y
+  local far = floor(sqrt(dx * dx + dy * dy))
+  local pace = min(far * share, most)
+  local function axis(v)
+    if v == 0 then return v end
+    return v > 0 and max(v, 0.25) or min(v, -0.25)
+  end
+  g.angle = step_angle(angle_of(dx, dy), g.angle, 512)
+  g.vx, g.vy = axis(cos_a(g.angle) * pace), axis(-sin_a(g.angle) * pace)
+  return far
+end
 local function tick_ghost(g, p, px, py, player_left)
   local tx, ty = px + (player_left and 18 or -18), py - 32 + sin_a(g.bob) * 4
   g.bob = (g.bob + 32) & 0xFFF
@@ -482,27 +496,12 @@ local function tick_ghost(g, p, px, py, player_left)
     if g.cloud > g.ring_ticks then g.cloud = -1 end
   end
   if #g.steals > 0 then soul_steal(g, p) end
-  local function steer(to_x, to_y, mode)
-    g.angle = step_angle(angle_of(to_x - g.x, to_y - g.y), g.angle, 512)
-    local dx, dy = to_x - g.x, to_y - g.y
-    local distance = floor(sqrt(dx * dx + dy * dy))
-    local scale, cap = 1 / 64, INF
-    if mode == 2 then scale, cap = 1 / V.ghost_approach_divisor, V.ghost_approach_max end
-    local speed = min(distance * scale, cap)
-    g.vx, g.vy = cos_a(g.angle) * speed, -sin_a(g.angle) * speed
-    if g.vx > 0 and g.vx < 0.25 then g.vx = 0.25 elseif g.vx < 0 and g.vx > -0.25 then g.vx = -0.25 end
-    if g.vy > 0 and g.vy < 0.25 then g.vy = 0.25 elseif g.vy < 0 and g.vy > -0.25 then g.vy = -0.25 end
-    if distance > 256 and mode == 1 then g.vx, g.vy = dx / 4, dy / 4 end
-    return distance
-  end
   if g.step <= 1 then
-    local gx, target_x = floor(g.x), floor(tx)
-    if player_left == g.left then
-      if gx == target_x or (g.left and target_x < gx) or (not g.left and target_x > gx) then g.left = not player_left end
-    elseif (g.left and gx - target_x > 31) or (not g.left and target_x - gx > 31) then
-      g.left = player_left
-    end
-    steer(tx, ty, 1)
+    -- turns round once its place is behind it: at once while it looks Alucard's way, else from 32 px on
+    local behind = (floor(g.x) - floor(tx)) * (g.left and 1 or -1)
+    if behind >= (g.left == player_left and 0 or 32) then g.left = not g.left end
+    local far = ghost_course(g, tx, ty, 1 / 64, INF)
+    if far > 256 then g.vx, g.vy = (tx - g.x) / 4, (ty - g.y) / 4 end
     g.x, g.y = g.x + g.vx, g.y + g.vy
     g.target = find_target(px, py)
     if g.target then
@@ -576,7 +575,7 @@ local function tick_ghost(g, p, px, py, player_left)
       end
     end
   else
-    local distance = steer(ax, ay, 2)
+    local distance = ghost_course(g, ax, ay, 1 / V.ghost_approach_divisor, V.ghost_approach_max)
     if distance < 12 or out < 4 then g.counter, g.step = 0, 3 end
   end
   g.x, g.y = g.x + g.vx, g.y + g.vy
@@ -1046,27 +1045,28 @@ local function wings_of(body)
   if body == 16 then return 3, false end
   return -1, false
 end
-local function select_faerie_anim(g, vx, vy)
-  local f = g.faerie
-  local ax, ay = abs(vx), abs(vy)
-  if ay > ax then
-    if ay < 0.5 then
-      if f.flag == 1 then f.flag = 0; set_anim(f.body, 41)
-      elseif f.flag == 2 then f.flag = 0; set_anim(f.body, 14) end
-    elseif ay > 1 then
-      f.flag = 2
-      set_anim(f.body, vy >= 0 and 11 or 12)
-    end
-  else
-    if ax > 0.5625 then
-      if f.flag == 0 then f.flag = 1; set_anim(f.body, 15)
-      elseif f.flag == 2 then f.flag = 0; set_anim(f.body, 14) end
-    elseif ax < 0.375 then
-      if f.flag == 1 then f.flag = 0; set_anim(f.body, 41)
-      elseif f.flag == 2 then f.flag = 0; set_anim(f.body, 14) end
-    end
-    if ax > 0.5 then g.left = vx >= 0 end
+-- The Faerie's pose follows how she moves. f.flag is what she is doing (0 hovers, 1 flies ahead, 2 rises or sinks); what her
+-- speed asks for picks the next pose from this table. A speed between two bounds asks for nothing: she keeps her pose.
+local HOVER, AHEAD, UPDOWN = 0, 1, 2
+local FAERIE_POSES = {   -- [asked for][what she does now] = {what she does next, the animation}
+  hover = {[AHEAD] = {HOVER, 41}, [UPDOWN] = {HOVER, 14}},
+  ahead = {[HOVER] = {AHEAD, 15}, [UPDOWN] = {HOVER, 14}},   -- (from a rise she hovers first)
+  up = {}, down = {},
+}
+for now = HOVER, UPDOWN do FAERIE_POSES.up[now], FAERIE_POSES.down[now] = {UPDOWN, 12}, {UPDOWN, 11} end
+local function faerie_asks(vx, vy)
+  local side, rise = abs(vx), abs(vy)
+  if rise > side then return rise < 0.5 and "hover" or rise > 1 and (vy < 0 and "up" or "down") or nil end
+  return side > 0.5625 and "ahead" or side < 0.375 and "hover" or nil
+end
+local function pose_faerie(g)
+  local f, asks = g.faerie, faerie_asks(g.vx, g.vy)
+  local pose = asks and FAERIE_POSES[asks][f.flag]
+  if pose then
+    f.flag = pose[1]
+    set_anim(f.body, pose[2])
   end
+  if abs(g.vx) > 0.5 and abs(g.vx) >= abs(g.vy) then g.left = g.vx >= 0 end
 end
 local STATUS = {[0] = "poison", [1] = "curse", [2] = "stone"}
 local function status_active(p, i)   -- (the player component's own query, any player; nil (no game call now): none)
@@ -1118,33 +1118,31 @@ local function faerie_act(g, p)
     if LOCAL then faerie_heal(g, p) end
   end
 end
+-- one tick of flight towards a place, turning by at most `turn`. -> the distance before it
+local function faerie_flies(g, tx, ty, speed, turn, jump)
+  local f, dx, dy = g.faerie, tx - g.x, ty - g.y
+  f.angle = step_angle(angle_of(dx, dy), f.angle, turn)
+  g.vx, g.vy = cos_a(f.angle) * speed, -sin_a(f.angle) * speed
+  if jump then g.vx, g.vy = dx / 4, dy / 4 end
+  pose_faerie(g)
+  g.x, g.y = g.x + g.vx, g.y + g.vy
+  return sqrt(dx * dx + dy * dy)
+end
+local FAERIE_PACE = {{40, 0.5, 0x20}, {60, 1, 0x40}, {100, 2, 0x60}, {INF, 4, 0x80}}   -- (nearer than, speed, turn)
+local function faerie_follows(g, tx, ty)
+  local far = sqrt((tx - g.x) ^ 2 + (ty - g.y) ^ 2)
+  local k = 1
+  while k < #FAERIE_PACE and far >= FAERIE_PACE[k][1] do k = k + 1 end
+  faerie_flies(g, tx, ty, FAERIE_PACE[k][2], FAERIE_PACE[k][3], far >= 256)
+end
 local function tick_faerie(g, p, px, py, player_left)
   local f = g.faerie
   if f.cure_cooldown > 0 then f.cure_cooldown = f.cure_cooldown - TICK end
   if f.heal_cooldown > 0 then f.heal_cooldown = f.heal_cooldown - TICK end
-  local function fly(tx, ty, cast)
-    local dx, dy = tx - g.x, ty - g.y
-    local d, speed = sqrt(dx * dx + dy * dy), 2
-    if not cast then
-      if d < 40 then speed, f.max_angle = 0.5, 0x20
-      elseif d < 60 then speed, f.max_angle = 1, 0x40
-      elseif d < 100 then speed, f.max_angle = 2, 0x60
-      else speed, f.max_angle = 4, 0x80 end
-    end
-    f.angle = step_angle(angle_of(dx, dy), f.angle, cast and 0x180 or f.max_angle)
-    if not cast and d >= 256 then
-      g.vx, g.vy = dx / 4, dy / 4
-    else
-      g.vx, g.vy = cos_a(f.angle) * speed, -sin_a(f.angle) * speed
-    end
-    select_faerie_anim(g, g.vx, g.vy)
-    g.x, g.y = g.x + g.vx, g.y + g.vy
-    return d
-  end
   local mode = f.mode
   if mode == "follow" then
     f.wander = (f.wander + 0x10) & 0xFFF
-    fly(px + (player_left and 24 or -24) + cos_a(f.wander // 2) * 8, py - 32 - sin_a(f.wander) * 4, false)
+    faerie_follows(g, px + (player_left and 24 or -24) + cos_a(f.wander // 2) * 8, py - 32 - sin_a(f.wander) * 4)
     local action = 0
     if f.cure_cooldown <= 0 and any_status(p) then action = 1
     elseif f.heal_cooldown <= 0 and low_hp(p) then action = 2 end
@@ -1153,7 +1151,7 @@ local function tick_faerie(g, p, px, py, player_left)
       set_anim(f.body, 14)
     end
   elseif mode == "fly" then
-    local d = fly(px + (player_left and -24 or 24), py - 24, true)
+    local d = faerie_flies(g, px + (player_left and -24 or 24), py - 24, 2, 0x180)
     f.wait = f.wait + 1
     if d < 2 or f.wait > FAERIE_REACH_TICKS then
       f.mode, f.wait = "use", 0
